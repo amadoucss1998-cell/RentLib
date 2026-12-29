@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, photoUrl } from '../lib/supabase'
 import {
-  advanceLine, amenityLabel, bedsLine, moveInTotal, niceDate, priceLine, roleLabel, SLOTS, todayStr, typeLabel, timeAgo,
+  amenityLabel, bedsLine, niceDate, perMonthLine, priceLine, roleLabel, termLine, SLOTS, todayStr, typeLabel, timeAgo,
 } from '../lib/constants'
+import { APP_NAME } from '../lib/brand'
+import { getSample, isSample } from '../lib/samples'
 import { useAuth } from '../auth'
 import { useSaved } from '../lib/useSaved'
 import { Badge, Empty, Icon, Modal, Spinner, VerifiedTick } from '../components/ui'
@@ -17,12 +19,15 @@ export default function ListingPage() {
   const [loading, setLoading] = useState(true)
   const [idx, setIdx] = useState(0)
   const [booking, setBooking] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const [myViewing, setMyViewing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
 
   useEffect(() => {
     let off = false
+    setIdx(0)
+    if (isSample(id)) { setL(getSample(id)); setLoading(false); return }
     ;(async () => {
       const { data } = await supabase.from('listings')
         .select('*, owner:profiles(id,name,role,agency_name,verified,created_at)').eq('id', id).maybeSingle()
@@ -36,7 +41,7 @@ export default function ListingPage() {
   }, [id])
 
   useEffect(() => {
-    if (!user || !l || l.owner_id === user.id) return
+    if (!user || !l || l.sample || l.owner_id === user.id) return
     supabase.from('viewings').select('*').eq('listing_id', id).eq('renter_id', user.id)
       .in('status', ['pending', 'confirmed']).gte('view_date', todayStr())
       .order('created_at', { ascending: false }).limit(1).maybeSingle()
@@ -60,7 +65,7 @@ export default function ListingPage() {
 
   async function share() {
     const url = location.href
-    const text = `${l.title} — ${priceLine(l)} in ${l.area} on RentLib`
+    const text = `${l.title} — ${priceLine(l)} in ${l.area} on ${APP_NAME}`
     if (navigator.share) { try { await navigator.share({ title: l.title, text, url }) } catch { /* cancelled */ } }
     else { await navigator.clipboard.writeText(url); flash('Link copied') }
   }
@@ -68,9 +73,8 @@ export default function ListingPage() {
   if (loading) return <Spinner />
   if (!l) return <div className="wrap"><Empty title="This place is no longer listed"><Link className="btn btn-primary" to="/">Find other places</Link></Empty></div>
 
-  const mine = user?.id === l.owner_id
+  const mine = !!user && user.id === l.owner_id
   const photos = l.photos?.length ? l.photos : [null]
-  const total = moveInTotal(l)
 
   return (
     <div className="wrap listing">
@@ -101,7 +105,7 @@ export default function ListingPage() {
             <Badge tone="green">{typeLabel(l.property_type)}</Badge>
             <div className="row gap8">
               <button className="icon-btn" onClick={share} aria-label="Share"><Icon name="share" /></button>
-              {!mine && <button className={`icon-btn ${saved.has(l.id) ? 'saved' : ''}`} onClick={() => toggle(l.id)} aria-label="Save">
+              {!mine && !l.sample && <button className={`icon-btn ${saved.has(l.id) ? 'saved' : ''}`} onClick={() => toggle(l.id)} aria-label="Save">
                 <Icon name="heart" fill={saved.has(l.id) ? 'currentColor' : 'none'} /></button>}
             </div>
           </div>
@@ -110,13 +114,12 @@ export default function ListingPage() {
 
           <div className="facts">
             <div><span>Rent</span><b>{priceLine(l)}</b></div>
-            <div><span>Advance</span><b>{advanceLine(l)}</b></div>
+            <div><span>Works out to</span><b>{perMonthLine(l)}</b></div>
             <div><span>Size</span><b>{bedsLine(l)}</b></div>
             <div><span>Furnished</span><b>{l.furnished ? 'Yes' : 'No'}</b></div>
             {l.available_from && <div><span>Available from</span><b>{niceDate(l.available_from)}</b></div>}
             {l.agent_fee && <div><span>Agent fee</span><b>{l.agent_fee}</b></div>}
           </div>
-          {total && <p className="note">To move in you'll likely pay about <b>{total}</b> up front ({l.advance_months} months × {priceLine(l).split(' /')[0]}){l.agent_fee ? ', plus the agent fee' : ''}. Confirm with the {l.owner?.role === 'agent' ? 'agent' : 'landlord'}.</p>}
 
           {l.amenities?.length > 0 && <>
             <h2 className="h2">What's included</h2>
@@ -127,7 +130,8 @@ export default function ListingPage() {
             <h2 className="h2">About this place</h2>
             <p className="desc">{l.description}</p>
           </>}
-          <p className="muted small">Listed {timeAgo(l.created_at)} · {l.views} view{l.views === 1 ? '' : 's'}</p>
+          {!l.sample && <div className="row-between"><p className="muted small">Listed {timeAgo(l.created_at)} · {l.views} view{l.views === 1 ? '' : 's'}</p>
+            {!mine && <button className="link small row gap8" onClick={() => (user ? setReporting(true) : needLogin('Log in to report a listing.'))}><Icon name="flag" size={16} /> Report this listing</button>}</div>}
 
           <div className="safety">
             <Icon name="shield" />
@@ -138,7 +142,7 @@ export default function ListingPage() {
         <aside className="side">
           <div className="side-card">
             <div className="side-price">{priceLine(l)}</div>
-            <div className="muted small">{advanceLine(l)}</div>
+            <div className="muted small">{termLine(l)}{l.price_period !== 'month' && ` · ${perMonthLine(l).toLowerCase()}`}</div>
             <div className="lister">
               <div className="avatar">{l.owner?.name?.[0]?.toUpperCase()}</div>
               <div>
@@ -146,7 +150,9 @@ export default function ListingPage() {
                 <div className="muted small">{roleLabel(l.owner)}</div>
               </div>
             </div>
-            {mine ? (
+            {l.sample ? (
+              <div className="viewing-box"><b>This is a sample</b><div>The photos are computer-made and there is no home to rent here. It shows how a listing looks.</div><Link to="/post" className="btn btn-primary btn-block" style={{ marginTop: 8 }}>Post a real home</Link></div>
+            ) : mine ? (
               <>
                 <Link className="btn btn-primary btn-block" to={`/edit/${l.id}`}>Edit this listing</Link>
                 <Link className="btn btn-ghost btn-block" to="/my-listings">Manage my places</Link>
@@ -172,8 +178,39 @@ export default function ListingPage() {
       </div>
 
       {booking && <BookViewing l={l} onClose={() => setBooking(false)} onBooked={(v) => { setMyViewing(v); setBooking(false); flash('Viewing request sent') }} />}
+      {reporting && <Report l={l} onClose={() => setReporting(false)} onSent={() => { setReporting(false); flash('Report sent. Thank you.') }} />}
       {toast && <div className="toast">{toast}</div>}
     </div>
+  )
+}
+
+const REASONS = [
+  ['fake', 'This home is not real'], ['wrong_info', 'The price or details are wrong'], ['already_rented', 'It is already rented'],
+  ['asked_for_money', 'I was asked to pay before seeing it'], ['other', 'Something else'],
+]
+function Report({ l, onClose, onSent }) {
+  const [reason, setReason] = useState('')
+  const [details, setDetails] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(e) {
+    e.preventDefault()
+    if (!reason) return setErr('Please choose a reason.')
+    setBusy(true); setErr('')
+    const { error } = await supabase.from('listing_reports').insert({ listing_id: l.id, reason, details: details.trim() || null })
+    setBusy(false)
+    if (error) return setErr(error.code === '23505' ? 'You already reported this listing.' : 'The report was not sent. Please try again later.')
+    onSent()
+  }
+  return (
+    <Modal title="Report this listing" onClose={onClose}>
+      <form className="form" onSubmit={submit}>
+        <div className="seg col">{REASONS.map(([k, t]) => <button type="button" key={k} className={reason === k ? 'on' : ''} aria-pressed={reason === k} onClick={() => setReason(k)}>{t}</button>)}</div>
+        <label>What happened? (optional)<textarea rows="3" maxLength="500" value={details} onChange={(e) => setDetails(e.target.value)} /></label>
+        {err && <div className="error">{err}</div>}
+        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Sending…' : 'Send report'}</button>
+      </form>
+    </Modal>
   )
 }
 

@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:transparent}canvas{width:1000px;height:800px;display:block}</style>
+<canvas id="c"></canvas>
+<script type="module">
+import { createApartment } from '/src/three/apartment.js'
+window.apt = createApartment(document.getElementById('c'), { still: true }); window.ready = true
+</script>

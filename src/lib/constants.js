@@ -52,18 +52,18 @@ export const QUESTIONS = [
 
 export const money = (n) => '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 })
 
+// Rent is for 6 months or for 1 year. 'month' only appears on listings made before this rule.
+export const TERMS = [{ id: '6 months', label: '6 months', months: 6 }, { id: 'year', label: '1 year', months: 12 }]
+const termMonths = (l) => (l.price_period === 'year' ? 12 : l.price_period === '6 months' ? 6 : 1)
+
 export function priceLine(l) {
   return `${money(l.price_usd)} / ${l.price_period}`
 }
-export function advanceLine(l) {
-  if (!l.advance_months) return 'No advance needed'
-  if (l.advance_months === 12) return '1 year advance'
-  return `${l.advance_months} months advance`
+export const perMonth = (l) => Number(l.price_usd) / termMonths(l)
+export function perMonthLine(l) {
+  return l.price_period === 'month' ? 'Paid monthly' : `About ${money(perMonth(l))} a month`
 }
-export function moveInTotal(l) {
-  if (l.price_period !== 'month' || !l.advance_months) return null
-  return money(l.price_usd * l.advance_months)
-}
+export const termLine = (l) => (l.price_period === 'year' ? 'Paid for 1 year' : l.price_period === '6 months' ? 'Paid for 6 months' : 'Paid monthly')
 
 export function bedsLine(l) {
   if (l.property_type === 'room') return 'Single room'

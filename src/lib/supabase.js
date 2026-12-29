@@ -7,6 +7,18 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },
 })
 
+// 0770 123 456, 770123456 and +231 770 123 456 are all the same Liberian number.
+export function normalizePhone(p) {
+  const raw = String(p).trim()
+  let d = raw.replace(/\D/g, '')
+  if (raw.startsWith('+')) return d.replace(/^2310/, '231')
+  if (d.startsWith('00')) return d.slice(2).replace(/^2310/, '231')
+  if (d.startsWith('231') && d.length >= 11) return d.replace(/^2310/, '231')
+  if (d.startsWith('0')) return '231' + d.slice(1)
+  if (d.length >= 7 && d.length <= 9) return '231' + d
+  return d
+}
+
 export const phoneEmail = (phone) => `${String(phone).replace(/\D/g, '')}@phone.rentlib.app`
 
 export async function callFn(name, body) {
@@ -22,7 +34,11 @@ export async function callFn(name, body) {
 }
 
 export const photoUrl = (path) =>
-  path ? supabase.storage.from('listing-photos').getPublicUrl(path).data.publicUrl : null
+  path?.startsWith('/') ? path : path ? supabase.storage.from('listing-photos').getPublicUrl(path).data.publicUrl : null
+
+// A small copy is saved beside each photo, so search results stay light. Older photos have none.
+export const thumbPath = (path) => path?.replace(/(\.\w+)$/, '_t$1')
+export const thumbUrl = (path) => photoUrl(thumbPath(path))
 
 // Shrink a photo on the phone before uploading, to save data.
 export async function compressImage(file, maxSide = 1600, quality = 0.8) {

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { supabase, photoUrl, compressImage } from '../lib/supabase'
-import { AMENITIES, AREAS, COUNTIES, TYPES, money } from '../lib/constants'
+import { supabase, photoUrl, compressImage, thumbPath } from '../lib/supabase'
+import { AMENITIES, AREAS, COUNTIES, TERMS, TYPES, money, perMonth } from '../lib/constants'
 import { useAuth } from '../auth'
 import { Icon, Spinner } from '../components/ui'
 
 const blank = {
-  title: '', property_type: 'apartment', bedrooms: 2, bathrooms: 1, price_usd: '', price_period: 'month',
+  title: '', property_type: 'apartment', bedrooms: 2, bathrooms: 1, price_usd: '', price_period: '6 months',
   advance_months: 6, county: 'Montserrado', area: '', landmark: '', description: '', furnished: false,
   amenities: [], agent_fee: '', available_from: '', photos: [], status: 'available',
 }
@@ -27,7 +27,7 @@ export default function PostListing() {
     if (!id) return
     supabase.from('listings').select('*').eq('id', id).maybeSingle().then(({ data }) => {
       if (!data || data.owner_id !== user.id) { nav('/my-listings', { replace: true }); return }
-      setF({ ...blank, ...data, landmark: data.landmark || '', agent_fee: data.agent_fee || '', available_from: data.available_from || '', price_usd: String(data.price_usd) })
+      setF({ ...blank, ...data, landmark: data.landmark || '', agent_fee: data.agent_fee || '', available_from: data.available_from || '', price_usd: data.price_period === 'month' ? '' : String(data.price_usd), price_period: data.price_period === 'month' ? '6 months' : data.price_period })
       setLoading(false)
     })
   }, [id, user, nav])
@@ -46,6 +46,8 @@ export default function PostListing() {
         const path = `${user.id}/${crypto.randomUUID()}.jpg`
         const { error } = await supabase.storage.from('listing-photos').upload(path, blob, { contentType: 'image/jpeg' })
         if (error) throw error
+        // small copy for search results; if it fails, cards use the full photo
+        await supabase.storage.from('listing-photos').upload(thumbPath(path), await compressImage(file, 560, 0.7), { contentType: 'image/jpeg' })
         setF((x) => ({ ...x, photos: [...x.photos, path] }))
       } catch (e) {
         setErr('A photo could not be uploaded: ' + (e.message || 'try again'))
@@ -67,7 +69,7 @@ export default function PostListing() {
     const row = {
       title: f.title.trim(), property_type: f.property_type,
       bedrooms: noBeds ? (f.property_type === 'studio' ? 0 : 1) : Number(f.bedrooms), bathrooms: Number(f.bathrooms),
-      price_usd: Number(f.price_usd), price_period: f.price_period, advance_months: Number(f.advance_months),
+      price_usd: Number(f.price_usd), price_period: f.price_period, advance_months: TERMS.find((t) => t.id === f.price_period).months,
       county: f.county, area: f.area.trim(), landmark: f.landmark.trim() || null, description: f.description.trim(),
       furnished: f.furnished, amenities: f.amenities, agent_fee: f.agent_fee.trim() || null,
       available_from: f.available_from || null, photos: f.photos,
@@ -76,15 +78,15 @@ export default function PostListing() {
       ? await supabase.from('listings').update(row).eq('id', id).select('id').single()
       : await supabase.from('listings').insert({ ...row, owner_id: user.id }).select('id').single()
     setBusy(false)
-    if (res.error) return setErr(res.error.message)
+    if (res.error) return setErr(/price_period/.test(res.error.message) ? 'Rent for 6 months is not switched on yet. Please try again later.' : res.error.message)
     nav(`/listing/${res.data.id}`, { replace: true })
   }
 
-  const total = f.price_period === 'month' && f.price_usd && f.advance_months ? money(f.price_usd * f.advance_months) : null
+  const term = TERMS.find((t) => t.id === f.price_period)
 
   return (
     <div className="wrap narrow">
-      <h1 className="page-title">{id ? 'Edit your listing' : 'List a place for rent'}</h1>
+      <h1 className="page-title">{id ? 'Edit your listing' : 'Post a home for rent'}</h1>
       <form className="form" onSubmit={save}>
         <section className="panel">
           <h2 className="h3">Photos <span className="muted small">({f.photos.length}/12) · first photo is the cover</span></h2>
@@ -147,24 +149,17 @@ export default function PostListing() {
         </section>
 
         <section className="panel">
-          <h2 className="h3">Rent & payment</h2>
-          <div className="row2">
-            <label>Rent (US$)
-              <input type="number" required min="1" step="1" inputMode="numeric" value={f.price_usd} onChange={(e) => set('price_usd', e.target.value)} placeholder="150" />
-            </label>
-            <label>Per
-              <select value={f.price_period} onChange={(e) => set('price_period', e.target.value)}>
-                <option value="month">Month</option><option value="year">Year</option>
-              </select>
-            </label>
+          <h2 className="h3">Rent</h2>
+          <div>
+            <div className="label">The renter pays for</div>
+            <div className="seg">
+              {TERMS.map((t) => <button type="button" key={t.id} className={f.price_period === t.id ? 'on' : ''} aria-pressed={f.price_period === t.id} onClick={() => set('price_period', t.id)}>{t.label}</button>)}
+            </div>
           </div>
-          <label>Advance needed
-            <select value={f.advance_months} onChange={(e) => set('advance_months', e.target.value)}>
-              <option value="0">No advance</option>
-              {[1, 2, 3, 6, 12, 24].map((m) => <option key={m} value={m}>{m === 12 ? '1 year' : m === 24 ? '2 years' : `${m} month${m > 1 ? 's' : ''}`}</option>)}
-            </select>
+          <label>Total rent for {term.label} (US$)
+            <input type="number" required min="1" max="999999" step="1" inputMode="numeric" value={f.price_usd} onChange={(e) => set('price_usd', e.target.value)} placeholder={term.months === 12 ? '3600' : '1800'} />
           </label>
-          {total && <p className="note">Renters will see a move-in estimate of about <b>{total}</b>.</p>}
+          {Number(f.price_usd) > 0 && <p className="note">Renters will see <b>{money(f.price_usd)} for {term.label}</b>, about {money(perMonth(f))} a month.</p>}
           <div className="row2">
             <label>Agent fee (optional)
               <input maxLength="80" value={f.agent_fee} onChange={(e) => set('agent_fee', e.target.value)} placeholder="e.g. 1 month rent" />
@@ -207,7 +202,7 @@ function BecomeLister({ onDone }) {
   }
   return (
     <div className="wrap narrow">
-      <h1 className="page-title">List a place for rent</h1>
+      <h1 className="page-title">Post a home for rent</h1>
       <div className="panel form">
         <p style={{ margin: 0 }}>Your account is set up as a renter. To post places, tell us who you are:</p>
         <div className="seg">

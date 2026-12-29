@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { supabase, phoneEmail, callFn } from '../lib/supabase'
+import { supabase, phoneEmail, normalizePhone, callFn } from '../lib/supabase'
 import { QUESTIONS } from '../lib/constants'
 import { Logo } from '../components/ui'
 
@@ -16,7 +16,14 @@ function Shell({ title, sub, children }) {
     </div>
   )
 }
-const cleanPhone = (p) => p.replace(/\D/g, '')
+const digits = (p) => p.replace(/\D/g, '')
+
+// Accounts made before numbers were tidied up may be stored exactly as typed, so try that second.
+async function signIn(phone, password) {
+  const first = await supabase.auth.signInWithPassword({ email: phoneEmail(normalizePhone(phone)), password })
+  if (!first.error || digits(phone) === normalizePhone(phone) || !/invalid/i.test(first.error.message)) return first
+  return supabase.auth.signInWithPassword({ email: phoneEmail(phone), password })
+}
 
 export function Login() {
   const nav = useNavigate()
@@ -27,7 +34,7 @@ export function Login() {
   const [busy, setBusy] = useState(false)
   async function submit(e) {
     e.preventDefault(); setErr(''); setBusy(true)
-    const { error } = await supabase.auth.signInWithPassword({ email: phoneEmail(phone), password: pw })
+    const { error } = await signIn(phone, pw)
     setBusy(false)
     if (error) return setErr(/invalid/i.test(error.message) ? 'Wrong phone number or password.' : error.message)
     nav(loc.state?.from || '/', { replace: true })
@@ -54,12 +61,12 @@ export function Signup() {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
   async function submit(e) {
     e.preventDefault(); setErr('')
-    if (cleanPhone(f.phone).length < 7) return setErr('Please enter a valid phone number.')
+    if (digits(f.phone).length < 7) return setErr('Please enter a valid phone number.')
     if (f.password.length < 8) return setErr('Password must be at least 8 characters.')
     setBusy(true)
     try {
-      await callFn('signup', { ...f, phone: cleanPhone(f.phone) })
-      const { error } = await supabase.auth.signInWithPassword({ email: phoneEmail(f.phone), password: f.password })
+      await callFn('signup', { ...f, phone: normalizePhone(f.phone) })
+      const { error } = await signIn(f.phone, f.password)
       if (error) throw error
       nav(f.role === 'renter' ? (loc.state?.from || '/') : '/post', { replace: true })
     } catch (e2) { setErr(e2.message) }
@@ -71,9 +78,9 @@ export function Signup() {
         <div>
           <div className="label">I want to</div>
           <div className="seg col3">
-            <button type="button" className={f.role === 'renter' ? 'on' : ''} onClick={() => set('role', 'renter')}>Find a place</button>
-            <button type="button" className={f.role === 'landlord' ? 'on' : ''} onClick={() => set('role', 'landlord')}>Rent out my place</button>
-            <button type="button" className={f.role === 'agent' ? 'on' : ''} onClick={() => set('role', 'agent')}>List as an agent</button>
+            <button type="button" className={f.role === 'renter' ? 'on' : ''} onClick={() => set('role', 'renter')}>Rent a home</button>
+            <button type="button" className={f.role === 'landlord' ? 'on' : ''} onClick={() => set('role', 'landlord')}>Post my home</button>
+            <button type="button" className={f.role === 'agent' ? 'on' : ''} onClick={() => set('role', 'agent')}>Post as an agent</button>
           </div>
         </div>
         <label>Your name<input required maxLength="60" autoComplete="name" value={f.name} onChange={(e) => set('name', e.target.value)} /></label>
@@ -97,6 +104,7 @@ export function Forgot() {
   const nav = useNavigate()
   const [phone, setPhone] = useState('')
   const [question, setQuestion] = useState('')
+  const [stored, setStored] = useState('')
   const [answer, setAnswer] = useState('')
   const [pw, setPw] = useState('')
   const [err, setErr] = useState('')
@@ -104,15 +112,18 @@ export function Forgot() {
   const [done, setDone] = useState(false)
   async function step1(e) {
     e.preventDefault(); setErr(''); setBusy(true)
-    try { const r = await callFn('recover', { action: 'question', phone: cleanPhone(phone) }); setQuestion(r.question) }
-    catch (e2) { setErr(e2.message) }
+    const ask = async (p) => { const r = await callFn('recover', { action: 'question', phone: p }); setStored(p); setQuestion(r.question) }
+    try { await ask(normalizePhone(phone)) }
+    catch (e2) {
+      try { if (digits(phone) === normalizePhone(phone)) throw e2; await ask(digits(phone)) } catch (e3) { setErr(e3.message) }
+    }
     setBusy(false)
   }
   async function step2(e) {
     e.preventDefault(); setErr(''); setBusy(true)
     try {
-      await callFn('recover', { action: 'reset', phone: cleanPhone(phone), answer, password: pw })
-      await supabase.auth.signInWithPassword({ email: phoneEmail(phone), password: pw })
+      await callFn('recover', { action: 'reset', phone: stored, answer, password: pw })
+      await supabase.auth.signInWithPassword({ email: phoneEmail(stored), password: pw })
       setDone(true); setTimeout(() => nav('/'), 1200)
     } catch (e2) { setErr(e2.message) }
     setBusy(false)

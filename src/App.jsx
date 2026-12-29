@@ -1,6 +1,7 @@
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 import { useAuth } from './auth'
+import { APP_NAME } from './lib/brand'
 import { Icon, Logo, Spinner } from './components/ui'
 import Browse from './pages/Browse'
 import ListingPage from './pages/ListingPage'
@@ -40,18 +41,16 @@ export default function App() {
     <div className={`app ${inChat ? 'in-chat' : ''}`}>
       <header className="topbar">
         <div className="wrap topbar-in">
-          <Link to="/" aria-label="RentLib home"><Logo /></Link>
+          <Link to="/" aria-label={`${APP_NAME} home`}><Logo /></Link>
           <nav className="topnav">
-            <NavItem to="/" end icon="search" label="Find a place" />
+            <NavItem to="/" end icon="search" label="Find a home" />
             <NavItem to="/saved" icon="heart" label="Saved" />
             <NavItem to="/messages" icon="chat" label="Messages" count={unread} />
             <NavItem to="/viewings" icon="calendar" label="Viewings" count={pendingViewings} />
             {isLister && <NavItem to="/my-listings" icon="grid" label="My places" />}
             <NavItem to="/account" icon="user" label={user ? 'Account' : 'Log in'} />
           </nav>
-          {(isLister || !user) && (
-            <Link to="/post" className="btn btn-primary btn-sm post-cta"><Icon name="plus" size={18} /> List a place</Link>
-          )}
+          <Link to="/post" className="btn btn-primary btn-sm post-cta"><Icon name="plus" size={18} /> Post a home</Link>
         </div>
       </header>
 
@@ -79,7 +78,7 @@ export default function App() {
           <NavItem to="/" end icon="search" label="Find" />
           <NavItem to="/saved" icon="heart" label="Saved" />
           {isLister || !user
-            ? <NavItem to="/post" icon="plus" label="List" />
+            ? <NavItem to="/post" icon="plus" label="Post" />
             : <NavItem to="/viewings" icon="calendar" label="Viewings" count={pendingViewings} />}
           <NavItem to="/messages" icon="chat" label="Chats" count={unread} />
           <NavItem to="/account" icon="user" label={user ? 'Me' : 'Log in'} count={isLister ? pendingViewings : 0} />

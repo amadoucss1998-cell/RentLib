@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase, photoUrl } from '../lib/supabase'
+import { supabase, thumbPath } from '../lib/supabase'
 import { priceLine, timeAgo, todayStr } from '../lib/constants'
 import { useAuth } from '../auth'
-import { Badge, Empty, Icon, Spinner } from '../components/ui'
+import { Badge, Empty, Icon, Spinner, Thumb } from '../components/ui'
 
 export default function MyListings() {
   const { user, isLister } = useAuth()
@@ -31,7 +31,7 @@ export default function MyListings() {
     if (!window.confirm(`Delete "${l.title}" for good? Its chats and viewing requests will be deleted too. To just stop showing it, mark it Rented or Hidden instead.`)) return
     const { error } = await supabase.from('listings').delete().eq('id', l.id)
     if (error) return window.alert(error.message)
-    if (l.photos?.length) supabase.storage.from('listing-photos').remove(l.photos)
+    if (l.photos?.length) supabase.storage.from('listing-photos').remove(l.photos.flatMap((p) => [p, thumbPath(p)]))
     setRows((r) => r.filter((x) => x.id !== l.id))
   }
 
@@ -44,16 +44,16 @@ export default function MyListings() {
       </div>
       {!rows.length ? (
         <Empty icon="home" title="You haven't listed a place yet">
-          <p className="muted">{isLister ? 'Post your first place. It takes about 3 minutes.' : 'Landlords and agents can post places for rent.'}</p>
+          <p className="muted">{isLister ? 'Post your first place. It takes about 3 minutes.' : 'Anyone can post a home for rent.'}</p>
           <Link to="/post" className="btn btn-primary">List a place</Link>
         </Empty>
       ) : (
         <div className="list">
           {rows.map((l) => {
-            const img = photoUrl(l.photos?.[0])
+            const cover = l.photos?.[0]
             return (
               <div key={l.id} className="list-row mine">
-                <Link to={`/listing/${l.id}`} className="thumb lg">{img ? <img src={img} alt="" /> : <Icon name="home" />}</Link>
+                <Link to={`/listing/${l.id}`} className="thumb lg">{cover ? <Thumb key={cover} path={cover} /> : <Icon name="home" />}</Link>
                 <div className="grow minw0">
                   <Link to={`/listing/${l.id}`} className="ellipsis block"><b>{l.title}</b></Link>
                   <div className="muted small">{priceLine(l)} · {l.area} · listed {timeAgo(l.created_at)}</div>

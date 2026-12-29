@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { photoUrl } from '../lib/supabase'
-import { bedsLine, priceLine, advanceLine, typeLabel } from '../lib/constants'
+import { photoUrl, thumbUrl } from '../lib/supabase'
+import { bedsLine, money, perMonthLine, typeLabel } from '../lib/constants'
+import { APP_NAME, BRAND } from '../lib/brand'
 
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const paths = {
@@ -20,6 +21,8 @@ const paths = {
   x: <path d="M6 6l12 12M18 6 6 18" />,
   filter: <path d="M4 6h16M7 12h10M10 18h4" />,
   eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
+  map: <><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z" /><path d="M9 4v14M15 6v14" /></>,
+  flag: <path d="M5 21V4h12l-2 4 2 4H5" />,
   grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
   camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   shield: <><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z" /><path d="m9 12 2 2 4-4" /></>,
@@ -41,7 +44,7 @@ export function Logo({ size = 30 }) {
         <rect x="27" y="36" width="10" height="14" rx="1.5" fill="#F2A93B" />
         <circle cx="32" cy="28" r="3.2" fill="#0B5D4B" />
       </svg>
-      <span>Rent<b>Lib</b></span>
+      <span>{BRAND.first}<b>{BRAND.second}</b></span>
     </span>
   )
 }
@@ -85,18 +88,25 @@ export function Badge({ tone = 'gray', children }) {
 }
 
 export function VerifiedTick() {
-  return <span className="verified" title="Verified by RentLib"><Icon name="shield" size={15} /> Verified</span>
+  return <span className="verified" title={`Verified by ${APP_NAME}`}><Icon name="shield" size={15} /> Verified</span>
+}
+
+// Small copy first. Photos from before small copies existed fall back to the full one.
+export function Thumb({ path, alt = '' }) {
+  const [full, setFull] = useState(false)
+  return <img src={full ? photoUrl(path) : thumbUrl(path)} alt={alt} loading="lazy" onError={() => setFull(true)} />
 }
 
 export function ListingCard({ l, saved, onToggleSave }) {
-  const img = photoUrl(l.photos?.[0])
+  const cover = l.photos?.[0]
   return (
     <Link to={`/listing/${l.id}`} className="card">
       <div className="card-img">
-        {img ? <img src={img} alt="" loading="lazy" /> : <div className="noimg"><Icon name="home" size={36} /></div>}
+        {cover ? <Thumb key={cover} path={cover} /> : <div className="noimg"><Icon name="home" size={36} /></div>}
         <span className="card-type">{typeLabel(l.property_type)}</span>
+        {l.sample && <span className="card-sample">Sample, not for rent</span>}
         {l.status === 'rented' && <span className="card-rented">Rented</span>}
-        {onToggleSave && (
+        {onToggleSave && !l.sample && (
           <button
             className={`save-btn ${saved ? 'on' : ''}`}
             aria-label={saved ? 'Remove from saved' : 'Save'}
@@ -107,12 +117,12 @@ export function ListingCard({ l, saved, onToggleSave }) {
         )}
       </div>
       <div className="card-body">
-        <div className="card-price">{priceLine(l)}</div>
+        <div className="card-price">{money(l.price_usd)} <small>for {l.price_period === 'year' ? '1 year' : l.price_period === 'month' ? '1 month' : l.price_period}</small></div>
         <div className="card-title">{l.title}</div>
         <div className="card-meta"><Icon name="pin" size={14} /> {l.area}{l.county !== 'Montserrado' ? `, ${l.county}` : ''}</div>
         <div className="card-foot">
           <span>{bedsLine(l)}</span>
-          <span>{advanceLine(l)}</span>
+          <span>{perMonthLine(l)}</span>
         </div>
       </div>
     </Link>

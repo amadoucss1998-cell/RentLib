@@ -10,3 +10,11 @@ Find apartments, rooms and houses for rent in Liberia. Landlords and agents list
 npm install
 npm run dev
 ```
+
+## Rentals v1
+
+- Rent is for 6 months or 1 year. The database accepts "6 months" once `supabase/migrations/20261229200000_rent_terms_and_reports.sql` is applied.
+- The app's name is set in `src/lib/brand.js`. The logo drawing is in `src/components/ui.jsx` and `public/favicon.svg`.
+- The home page shows a Three.js apartment (`src/three/apartment.js`). The still picture `public/apartment.webp` shows first, and stays on data saver, slow connections, low-memory phones and reduced motion. Redraw it with `tools/poster.mjs`.
+- Sample homes (`src/lib/samples.js`) appear only while there are no available listings. Their photos are generated.
+- Map pictures come from OpenStreetMap's public server, which is meant for light use. Move to a paid map provider before heavy traffic.

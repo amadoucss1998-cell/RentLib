@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { roleLabel } from '../lib/constants'
+import { APP_NAME } from '../lib/brand'
 import { useAuth } from '../auth'
 import { Icon, Logo, Spinner, VerifiedTick } from '../components/ui'
 
@@ -21,7 +22,7 @@ export default function Account() {
   if (!user) return (
     <div className="wrap narrow center" style={{ paddingTop: 40 }}>
       <Logo size={48} />
-      <h1 className="page-title">Welcome to RentLib</h1>
+      <h1 className="page-title">Welcome to {APP_NAME}</h1>
       <p className="muted">Log in to save places, chat with landlords and book viewings.</p>
       <div className="stack" style={{ maxWidth: 320, margin: '20px auto' }}>
         <Link to="/login" className="btn btn-primary btn-block">Log in</Link>
@@ -80,11 +81,11 @@ export default function Account() {
         <Link to="/viewings" className="list-row"><Icon name="calendar" /> <span className="grow">Viewings</span>{pendingViewings > 0 && <span className="count">{pendingViewings}</span>}</Link>
         <Link to="/messages" className="list-row"><Icon name="chat" /> <span className="grow">Messages</span>{unread > 0 && <span className="count">{unread}</span>}</Link>
         <Link to="/saved" className="list-row"><Icon name="heart" /> <span className="grow">Saved places</span></Link>
-        {!isLister && <Link to="/post" className="list-row"><Icon name="home" /> <span className="grow">Are you a landlord or agent? List a place</span></Link>}
+        {!isLister && <Link to="/post" className="list-row"><Icon name="home" /> <span className="grow">Have a home to rent out? Post it</span></Link>}
       </div>
 
       <button className="btn btn-ghost btn-block" onClick={async () => { await signOut(); nav('/') }}>Log out</button>
-      <p className="muted small center" style={{ marginTop: 24 }}>RentLib · Made in Liberia 🇱🇷</p>
+      <p className="muted small center" style={{ marginTop: 24 }}>{APP_NAME} · Made in Liberia 🇱🇷</p>
     </div>
   )
 }
