@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { supabase, phoneEmail, normalizePhone, callFn } from '../lib/supabase'
+import { DEMO, supabase, phoneEmail, normalizePhone, callFn } from '../lib/supabase'
 import { QUESTIONS } from '../lib/constants'
 import { Logo } from '../components/ui'
+import { DemoPeople } from '../components/DemoBar'
 
 function Shell({ title, sub, children }) {
   return (
@@ -47,6 +48,7 @@ export function Login() {
         {err && <div className="error">{err}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
         <div className="row-between small"><Link to="/forgot">Forgot password?</Link><Link to="/signup" state={loc.state}>Create an account</Link></div>
+        {DEMO && <div><div className="label">Or try the demo as</div><DemoPeople onPick={() => nav(loc.state?.from || '/', { replace: true })} /></div>}
       </form>
     </Shell>
   )
@@ -92,6 +94,7 @@ export function Signup() {
         </label>
         <label>Answer<input required maxLength="100" value={f.answer} onChange={(e) => set('answer', e.target.value)} /></label>
         <p className="muted small" style={{ margin: 0 }}>Your phone number is private. Other users only see your name.</p>
+        {DEMO && <p className="note" style={{ margin: 0 }}>This is a demo. The account is only kept in this browser, so don't use a password you use elsewhere.</p>}
         {err && <div className="error">{err}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
         <div className="center small">Already have an account? <Link to="/login" state={loc.state}>Log in</Link></div>

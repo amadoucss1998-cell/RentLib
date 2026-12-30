@@ -11,6 +11,10 @@ npm install
 npm run dev
 ```
 
+## Demo data
+
+The app runs on demo data unless it is built with `VITE_DATA=live`. In demo mode it never contacts Supabase: records stay in the browser (localStorage, photos in IndexedDB). See `src/lib/demo.js` and `src/lib/demoData.js`. Set `VITE_DATA=live` before this goes to real users.
+
 ## Rentals v1
 
 - Rent is for 6 months or 1 year. The database accepts "6 months" once `supabase/migrations/20261229200000_rent_terms_and_reports.sql` is applied.

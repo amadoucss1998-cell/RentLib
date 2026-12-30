@@ -1,9 +1,13 @@
 import { createClient } from '@supabase/supabase-js'
+import { demoClient, demoFn } from './demo'
+
+// Demo data is the default. Build with VITE_DATA=live to use the real database.
+export const DEMO = import.meta.env.VITE_DATA !== 'live'
 
 export const SUPABASE_URL = 'https://jlaowjvglecedhdypbqx.supabase.co'
 export const SUPABASE_KEY = 'sb_publishable_RMMH9YsXFFeO6rjctEh6nQ_zB6zNIps'
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+export const supabase = DEMO ? demoClient : createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },
 })
 
@@ -22,6 +26,7 @@ export function normalizePhone(p) {
 export const phoneEmail = (phone) => `${String(phone).replace(/\D/g, '')}@phone.rentlib.app`
 
 export async function callFn(name, body) {
+  if (DEMO) return demoFn(name, body)
   const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },

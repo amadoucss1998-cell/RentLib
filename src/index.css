@@ -282,3 +282,12 @@ textarea { resize: vertical; }
 .auth-card h1 { text-align: center; font-size: 22px; margin: 14px 0 16px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation-duration: 2s !important; scroll-behavior: auto !important; } }
+
+/* demo */
+.demo-bar { height: 36px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 14px; background: var(--ink); color: #fff; font-size: 13px; }
+.demo-bar button { border: 0; background: none; color: var(--amber); font-weight: 700; font-size: 13px; padding: 8px 4px; white-space: nowrap; }
+.app.demo .chat { height: calc(100dvh - 100px); }
+@media (max-width: 900px) { .app.demo .chat { height: calc(100dvh - 36px); } }
+.demo-people { display: grid; gap: 8px; }
+.demo-people button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+.demo-people button.on { border-color: var(--green); background: var(--green-l); }

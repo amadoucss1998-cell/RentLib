@@ -3,6 +3,8 @@ import { useEffect } from 'react'
 import { useAuth } from './auth'
 import { APP_NAME } from './lib/brand'
 import { Icon, Logo, Spinner } from './components/ui'
+import DemoBar from './components/DemoBar'
+import { DEMO } from './lib/supabase'
 import Browse from './pages/Browse'
 import ListingPage from './pages/ListingPage'
 import PostListing from './pages/PostListing'
@@ -38,7 +40,8 @@ export default function App() {
   const inChat = /^\/messages\/.+/.test(loc.pathname)
 
   return (
-    <div className={`app ${inChat ? 'in-chat' : ''}`}>
+    <div className={`app ${inChat ? 'in-chat' : ''} ${DEMO ? 'demo' : ''}`}>
+      {DEMO && <DemoBar />}
       <header className="topbar">
         <div className="wrap topbar-in">
           <Link to="/" aria-label={`${APP_NAME} home`}><Logo /></Link>
